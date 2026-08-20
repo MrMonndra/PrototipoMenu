@@ -83,30 +83,57 @@
     return el("span", { class: "pill", text: Store.nombreEtiqueta(id) });
   }
 
+  function nodoPillPromo(p) {
+    return el("span", { class: "pill pill--solida", text: "Promo −" + Store.descuento(p) + "%" });
+  }
+
+  function nodoPillDestacado() {
+    return el("span", { class: "pill pill--accent" }, [icono("estrella", 11), "Destacado"]);
+  }
+
+  /**
+   * Precio único, o precio regular tachado seguido del de promoción.
+   * Los textos ocultos evitan que un lector de pantalla anuncie dos cifras
+   * seguidas sin decir cuál es cuál.
+   */
+  function nodoPrecio(p, clase) {
+    // span y no p: estos nodos viven dentro de un <button>, que solo admite
+    // contenido de frase.
+    if (!p.promo) return el("span", { class: clase + " tabular", text: Store.money(p.precio) });
+    return el("span", { class: clase + " precio--promo tabular" }, [
+      el("span", { class: "sr-only", text: "Antes " }),
+      el("span", { class: "precio__antes", text: Store.money(p.precio) }),
+      el("span", { class: "sr-only", text: ". Ahora " }),
+      el("span", { class: "precio__ahora", text: Store.money(p.precioPromo) })
+    ]);
+  }
+
+  function nodoFoto(p, clase) {
+    // La foto es decorativa: el botón que la contiene ya anuncia el platillo.
+    if (!p.imagen) return null;
+    return el("img", {
+      class: clase,
+      src: p.imagen,
+      alt: "",
+      loading: "lazy",
+      decoding: "async",
+      onerror: function () { this.remove(); }
+    });
+  }
+
   function nodoPlato(p) {
     var agotado = p.agotado;
 
-    var titulo = el("div", { class: "plato__titulo-fila" }, [
+    var titulo = el("span", { class: "plato__titulo-fila" }, [
       el("span", { class: "plato__nombre", text: p.nombre }),
-      p.destacado && !agotado
-        ? el("span", { class: "pill pill--accent" }, [icono("estrella", 11), "Recomendado"])
-        : null,
+      p.promo && !agotado ? nodoPillPromo(p) : null,
+      p.destacado && !agotado ? nodoPillDestacado() : null,
       agotado ? el("span", { class: "pill pill--danger", text: "Agotado" }) : null
     ]);
 
-    var lado = el("div", { class: "plato__lado" }, [
-      // La foto es decorativa aquí: el botón ya anuncia el nombre del platillo.
-      p.imagen
-        ? el("img", {
-            class: "plato__foto",
-            src: p.imagen,
-            alt: "",
-            loading: "lazy",
-            decoding: "async",
-            onerror: function () { this.remove(); }
-          })
-        : null,
-      el("p", { class: "plato__precio tabular", text: Store.money(p.precio) })
+    var lado = el("span", { class: "plato__lado" }, [
+      nodoFoto(p, "plato__foto"),
+      nodoPrecio(p, "plato__precio")
     ]);
 
     // Toda la fila abre el detalle: en un catálogo no compite con ninguna otra acción.
@@ -117,24 +144,121 @@
       "aria-label": "Ver detalle de " + p.nombre,
       onclick: function () { abrirDetalle(p.id); }
     }, [
-      el("div", { class: "plato__texto" }, [
+      el("span", { class: "plato__texto" }, [
         titulo,
-        p.descripcion ? el("p", { class: "plato__desc", text: p.descripcion }) : null,
+        p.descripcion ? el("span", { class: "plato__desc", text: p.descripcion }) : null,
         p.etiquetas.length
-          ? el("div", { class: "plato__tags" }, p.etiquetas.map(nodoEtiqueta))
+          ? el("span", { class: "plato__tags" }, p.etiquetas.map(nodoEtiqueta))
           : null
       ]),
       lado
     ]);
 
+    // La promoción manda sobre el destacado: un solo realce por fila.
+    var realce = agotado ? "" : (p.promo ? " plato--promo" : (p.destacado ? " plato--destacado" : ""));
+
     return el("li", {
-      class: "plato" + (p.destacado && !agotado ? " plato--destacado" : "") + (agotado ? " plato--agotado" : ""),
+      class: "plato" + realce + (agotado ? " plato--agotado" : ""),
       "data-id": p.id
     }, [abrir]);
   }
 
+  /** Tarjeta del carrusel de especialidades. */
+  function nodoTarjeta(p) {
+    var agotado = p.agotado;
+    var inicial = p.nombre.trim().charAt(0).toUpperCase();
+
+    var medio = el("span", { class: "tarjeta__medio" }, [
+      nodoFoto(p, "tarjeta__img") ||
+        el("span", { class: "tarjeta__inicial", "aria-hidden": "true", text: inicial }),
+      p.promo && !agotado ? el("span", { class: "tarjeta__cinta", text: "Promo −" + Store.descuento(p) + "%" }) : null,
+      agotado ? el("span", { class: "tarjeta__velo" }, [el("span", { class: "pill pill--danger", text: "Agotado" })]) : null
+    ]);
+
+    return el("li", { class: "tarjeta" + (agotado ? " tarjeta--agotada" : ""), "data-id": p.id }, [
+      el("button", {
+        class: "tarjeta__abrir",
+        type: "button",
+        "aria-haspopup": "dialog",
+        "aria-label": "Ver detalle de " + p.nombre,
+        onclick: function () { abrirDetalle(p.id); }
+      }, [
+        medio,
+        el("span", { class: "tarjeta__nombre", text: p.nombre }),
+        nodoPrecio(p, "tarjeta__precio")
+      ])
+    ]);
+  }
+
   function pintarCarta() {
     UI.conservarFoco(dom.secciones, dibujarCarta);
+  }
+
+  /** Lo agotado no ocupa el mejor sitio, pero tampoco desaparece sin aviso. */
+  function disponiblesPrimero(lista) {
+    return lista.slice().sort(function (a, b) {
+      return (a.agotado ? 1 : 0) - (b.agotado ? 1 : 0);
+    });
+  }
+
+  /**
+   * Secciones a dibujar, en orden. Especialidades y Promociones van arriba y
+   * solo cuando el comensal está explorando: al buscar, la carta pasa a modo
+   * resultados y esas secciones estorbarían.
+   */
+  function armarSecciones() {
+    var lista = [];
+    var modoBusqueda = !!filtros.texto;
+
+    if (!modoBusqueda) {
+      var destacados = disponiblesPrimero(estado.platillos.filter(function (p) {
+        return p.destacado && pasaFiltros(p);
+      }));
+      if (destacados.length) {
+        lista.push({
+          id: "destacados",
+          clase: "cat--especial",
+          titulo: "Nuestras especialidades",
+          chip: "Especialidades",
+          nota: "Lo que la cocina recomienda hoy",
+          formato: "carrusel",
+          platillos: destacados
+        });
+      }
+
+      var promos = disponiblesPrimero(estado.platillos.filter(function (p) {
+        return p.promo && pasaFiltros(p);
+      }));
+      if (promos.length) {
+        lista.push({
+          id: "promos",
+          clase: "cat--especial cat--promos",
+          titulo: "Promociones del día",
+          chip: "Promos",
+          nota: "Precios especiales, solo por hoy",
+          formato: "lista",
+          platillos: promos
+        });
+      }
+    }
+
+    estado.categorias.forEach(function (cat) {
+      var platillos = estado.platillos.filter(function (p) {
+        return p.categoriaId === cat.id && pasaFiltros(p);
+      });
+      if (!platillos.length) return;
+      lista.push({
+        id: cat.id,
+        clase: "",
+        titulo: cat.nombre,
+        chip: cat.nombre,
+        formato: "lista",
+        platillos: platillos,
+        cuenta: true
+      });
+    });
+
+    return lista;
   }
 
   function dibujarCarta() {
@@ -142,27 +266,39 @@
     var chips = document.createDocumentFragment();
     var visibles = 0;
 
-    estado.categorias.forEach(function (cat) {
-      var platillos = estado.platillos.filter(function (p) {
-        return p.categoriaId === cat.id && pasaFiltros(p);
-      });
-      if (!platillos.length) return;
-      visibles += platillos.length;
+    armarSecciones().forEach(function (sec) {
+      if (sec.cuenta) visibles += sec.platillos.length;
 
       chips.appendChild(el("button", {
-        class: "catnav__chip",
+        class: "catnav__chip" + (sec.cuenta ? "" : " catnav__chip--especial"),
         type: "button",
-        "data-cat": cat.id,
-        onclick: function () { irACategoria(cat.id); }
-      }, [cat.nombre]));
+        "data-cat": sec.id,
+        onclick: function () { irACategoria(sec.id); }
+      }, [sec.chip]));
 
-      frag.appendChild(el("section", { class: "cat", id: "cat-" + cat.id, "aria-labelledby": "t-" + cat.id }, [
-        el("div", { class: "cat__cabecera" }, [
-          el("h2", { class: "cat__titulo", id: "t-" + cat.id, text: cat.nombre }),
-          el("span", { class: "cat__linea" }),
-          el("span", { class: "cat__contador", text: platillos.length + (platillos.length === 1 ? " platillo" : " platillos") })
-        ]),
-        el("ul", { class: "lista" }, platillos.map(nodoPlato))
+      var cabecera = el("div", { class: "cat__cabecera" }, [
+        el("h2", { class: "cat__titulo", id: "t-" + sec.id, text: sec.titulo }),
+        el("span", { class: "cat__linea" }),
+        sec.cuenta
+          ? el("span", {
+              class: "cat__contador",
+              text: sec.platillos.length + (sec.platillos.length === 1 ? " platillo" : " platillos")
+            })
+          : null
+      ]);
+
+      var cuerpo = sec.formato === "carrusel"
+        ? el("ul", { class: "carrusel" }, sec.platillos.map(nodoTarjeta))
+        : el("ul", { class: "lista" }, sec.platillos.map(nodoPlato));
+
+      frag.appendChild(el("section", {
+        class: "cat " + sec.clase,
+        id: "cat-" + sec.id,
+        "aria-labelledby": "t-" + sec.id
+      }, [
+        cabecera,
+        sec.nota ? el("p", { class: "cat__nota", text: sec.nota }) : null,
+        cuerpo
       ]));
     });
 
@@ -285,13 +421,19 @@
       }));
     }
 
-    cuerpo.push(el("div", { style: "display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap" }, [
-      el("span", { class: "detalle__precio tabular", text: Store.money(p.precio) }),
+    cuerpo.push(el("div", { class: "detalle__cabecera" }, [
+      nodoPrecio(p, "detalle__precio"),
       p.agotado ? el("span", { class: "pill pill--danger", text: "Agotado" }) : null,
-      p.destacado && !p.agotado
-        ? el("span", { class: "pill pill--accent" }, [icono("estrella", 11), "Recomendado"])
-        : null
+      p.promo && !p.agotado ? nodoPillPromo(p) : null,
+      p.destacado && !p.agotado ? nodoPillDestacado() : null
     ]));
+
+    if (p.promo && !p.agotado) {
+      cuerpo.push(el("p", {
+        class: "detalle__ahorro",
+        text: "Ahorras " + Store.money(p.precio - p.precioPromo) + " sobre el precio regular."
+      }));
+    }
 
     var cat = Store.categoriaDe(p);
     if (cat) {

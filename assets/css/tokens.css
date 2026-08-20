@@ -95,7 +95,8 @@
 
   --text: oklch(0.24 0.015 55);
   --text-2: oklch(0.46 0.014 55);
-  --text-3: oklch(0.58 0.012 55);
+  /* 0.52 y no 0.58: sobre fondo claro, el gris terciario tiene que llegar a 4.5:1 */
+  --text-3: oklch(0.52 0.013 55);
 
   --accent: oklch(0.47 0.14 45);
   --accent-strong: oklch(0.41 0.14 42);
@@ -294,6 +295,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: var(--lh-body)
   white-space: nowrap;
 }
 .pill--accent { border-color: color-mix(in oklch, var(--accent) 50%, transparent); color: var(--accent); }
+/* Sólida: reservada para la promoción, que debe ganarle visualmente a "destacado" */
+.pill--solida { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .pill--danger { border-color: color-mix(in oklch, var(--danger) 50%, transparent); color: var(--danger); }
 .pill--ok { border-color: color-mix(in oklch, var(--ok) 45%, transparent); color: var(--ok); }
 

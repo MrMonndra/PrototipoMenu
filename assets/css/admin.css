@@ -268,7 +268,7 @@ select.input {
 
 @media (min-width: 860px) {
   .fila {
-    grid-template-columns: 1fr 110px 168px auto;
+    grid-template-columns: 1fr 140px 168px auto;
     gap: var(--sp-4);
     padding: var(--sp-3) var(--sp-2);
   }
@@ -411,6 +411,40 @@ select.input {
   background: var(--accent-weak);
 }
 .opcion input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+
+.opcion { align-items: center; padding-block: var(--sp-2); }
+.opcion__nota {
+  display: block;
+  font-size: var(--fs-12);
+  font-weight: 400;
+  color: var(--text-3);
+  line-height: var(--lh-snug);
+  margin-top: 1px;
+}
+
+/* Promoción: el precio solo se pide cuando la promo está activa */
+.promo-detalle {
+  margin-top: var(--sp-3);
+  padding-left: var(--sp-4);
+  border-left: 1px solid var(--line);
+  animation: promo-abrir var(--dur) var(--ease-out) both;
+}
+.promo-detalle[hidden] { display: none; }
+
+@keyframes promo-abrir {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Precio tachado en las filas del panel */
+/* Con precios largos, el par "antes/ahora" cae a dos líneas en vez de desbordar */
+.fila__precio--promo { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--sp-2); }
+.precio-antes {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-3);
+  text-decoration: line-through;
+}
 
 .prefijo {
   display: flex;

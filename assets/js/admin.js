@@ -18,10 +18,7 @@
       "panel-ajustes": document.getElementById("panel-ajustes")
     },
 
-    rPlatillos: document.getElementById("r-platillos"),
-    rCategorias: document.getElementById("r-categorias"),
-    rAgotados: document.getElementById("r-agotados"),
-    rAlmacen: document.getElementById("r-almacen"),
+    resumen: document.getElementById("resumen"),
 
     buscar: document.getElementById("admin-buscar"),
     categoria: document.getElementById("admin-categoria"),
@@ -69,6 +66,11 @@
     fEtiquetas: document.getElementById("f-etiquetas"),
     fDestacado: document.getElementById("f-destacado"),
     fAgotado: document.getElementById("f-agotado"),
+    fPromo: document.getElementById("f-promo"),
+    promoDetalle: document.getElementById("promo-detalle"),
+    fPrecioPromo: document.getElementById("f-precio-promo"),
+    fMonedaPromo: document.getElementById("f-moneda-promo"),
+    promoCalculo: document.getElementById("promo-calculo"),
     guardarPlatillo: document.getElementById("guardar-platillo"),
 
     borrarTitulo: document.getElementById("borrar-titulo"),
@@ -151,17 +153,32 @@
     return boton;
   }
 
+  function nodoPrecioAdmin(p) {
+    if (!p.promo) {
+      return el("span", { class: "fila__precio tabular", text: Store.money(p.precio) });
+    }
+    return el("span", { class: "fila__precio fila__precio--promo tabular" }, [
+      el("span", {
+        class: "precio-antes",
+        text: Store.money(p.precio),
+        "aria-label": "Precio regular " + Store.money(p.precio)
+      }),
+      el("span", { text: Store.money(p.precioPromo) })
+    ]);
+  }
+
   function nodoFila(p) {
     return el("li", { class: "fila" + (p.agotado ? " fila--agotado" : ""), "data-id": p.id }, [
       el("div", { class: "fila__main" }, [
         el("div", { class: "fila__nombre" }, [
           el("span", { text: p.nombre }),
-          p.destacado ? el("span", { class: "pill pill--accent", text: "Recomendado" }) : null
+          p.promo ? el("span", { class: "pill pill--solida", text: "Promo −" + Store.descuento(p) + "%" }) : null,
+          p.destacado ? el("span", { class: "pill pill--accent", text: "Destacado" }) : null
         ]),
         p.descripcion ? el("p", { class: "fila__desc", text: p.descripcion }) : null
       ]),
       el("div", { class: "fila__meta" }, [
-        el("span", { class: "fila__precio tabular", text: Store.money(p.precio) }),
+        nodoPrecioAdmin(p),
         nodoSwitch(p),
         el("div", { class: "fila__acciones" }, [
           el("button", {
@@ -214,13 +231,38 @@
     dom.sinCoincidencias.hidden = !hayPlatillos || visibles > 0;
   }
 
+  function cuenta(predicado) {
+    return estado.platillos.filter(predicado).length;
+  }
+
+  function dato(n, singular, plural) {
+    return el("span", {}, [
+      el("strong", { class: "tabular", text: String(n) }),
+      " " + (n === 1 ? singular : plural)
+    ]);
+  }
+
   function pintarResumen() {
-    dom.rPlatillos.textContent = estado.platillos.length;
-    dom.rCategorias.textContent = estado.categorias.length;
-    dom.rAgotados.textContent = estado.platillos.filter(function (p) { return p.agotado; }).length;
-    dom.rAlmacen.textContent = Store.persistente
-      ? "Guardado en este navegador"
-      : "Sin almacenamiento: los cambios se perderán al recargar";
+    var partes = [
+      dato(estado.platillos.length, "platillo", "platillos"),
+      dato(estado.categorias.length, "categoría", "categorías"),
+      dato(cuenta(function (p) { return p.agotado; }), "agotado", "agotados"),
+      dato(cuenta(function (p) { return p.destacado; }), "destacado", "destacados"),
+      dato(cuenta(function (p) { return p.promo; }), "en promoción", "en promoción"),
+      el("span", {
+        text: Store.persistente
+          ? "Guardado en este navegador"
+          : "Sin almacenamiento: los cambios se perderán al recargar"
+      })
+    ];
+
+    var nodos = [];
+    partes.forEach(function (parte, i) {
+      if (i) nodos.push(el("span", { class: "resumen__sep", "aria-hidden": "true", text: "/" }));
+      nodos.push(parte);
+    });
+
+    dom.resumen.replaceChildren.apply(dom.resumen, nodos);
     dom.cabNombre.textContent = estado.settings.nombre;
     document.title = "Panel — " + estado.settings.nombre;
   }
@@ -396,11 +438,45 @@
     dom.fotoElegir.focus();
   });
 
+  /* ---- Promoción -------------------------------------------------------------- */
+
+  function pintarPromo() {
+    var activa = dom.fPromo.checked;
+    dom.promoDetalle.hidden = !activa;
+    dom.fPromo.setAttribute("aria-expanded", activa ? "true" : "false");
+    if (!activa) {
+      dom.fPrecioPromo.closest(".field").removeAttribute("data-invalid");
+      return;
+    }
+
+    var regular = Number(dom.fPrecio.value);
+    var promo = Number(dom.fPrecioPromo.value);
+    if (dom.fPrecioPromo.value === "" || !isFinite(promo) || !isFinite(regular) || !regular) {
+      dom.promoCalculo.textContent = "Debe ser menor que el precio regular.";
+      return;
+    }
+    if (promo >= regular) {
+      dom.promoCalculo.textContent = "Ese precio no es menor que el regular (" + Store.money(regular) + ").";
+      return;
+    }
+    var pct = Math.round((1 - promo / regular) * 100);
+    dom.promoCalculo.textContent = pct + "% de descuento: de " + Store.money(regular) + " a " + Store.money(promo) + ".";
+  }
+
+  dom.fPromo.addEventListener("change", function () {
+    pintarPromo();
+    if (this.checked) dom.fPrecioPromo.focus();
+  });
+  dom.fPrecioPromo.addEventListener("input", pintarPromo);
+  dom.fPrecio.addEventListener("input", pintarPromo);
+
   function serializarFormulario() {
     return JSON.stringify({
       nombre: dom.fNombre.value.trim(),
       descripcion: dom.fDescripcion.value.trim(),
       precio: dom.fPrecio.value,
+      promo: dom.fPromo.checked,
+      precioPromo: dom.fPrecioPromo.value,
       categoriaId: dom.fCategoria.value,
       imagen: fotoActual,
       etiquetas: etiquetasSeleccionadas(),
@@ -434,6 +510,7 @@
       return el("option", { value: c.id, text: c.nombre });
     }));
     dom.fMoneda.textContent = estado.settings.moneda;
+    dom.fMonedaPromo.textContent = estado.settings.moneda;
 
     var p = id ? estado.platillos.filter(function (x) { return x.id === id; })[0] : null;
 
@@ -448,6 +525,9 @@
     pintarFoto();
     dom.fDestacado.checked = p ? p.destacado : false;
     dom.fAgotado.checked = p ? p.agotado : false;
+    dom.fPromo.checked = p ? p.promo : false;
+    dom.fPrecioPromo.value = p && p.precioPromo !== null ? p.precioPromo : "";
+    pintarPromo();
     pintarEtiquetasFormulario(p ? p.etiquetas : []);
 
     instantanea = serializarFormulario();
@@ -485,6 +565,16 @@
       marcarError(dom.fCategoria, "Elige una categoría.");
       errores.push(dom.fCategoria);
     }
+    if (dom.fPromo.checked) {
+      var promo = Number(dom.fPrecioPromo.value);
+      if (dom.fPrecioPromo.value === "" || !isFinite(promo) || promo < 0) {
+        marcarError(dom.fPrecioPromo, "Escribe el precio de promoción o desactiva la promoción.");
+        errores.push(dom.fPrecioPromo);
+      } else if (isFinite(precio) && promo >= precio) {
+        marcarError(dom.fPrecioPromo, "El precio de promoción debe ser menor que el regular.");
+        errores.push(dom.fPrecioPromo);
+      }
+    }
 
     if (errores.length) {
       dom.errorResumenTexto.textContent = errores.length === 1
@@ -503,7 +593,9 @@
       imagen: fotoActual,
       etiquetas: etiquetasSeleccionadas(),
       destacado: dom.fDestacado.checked,
-      agotado: dom.fAgotado.checked
+      agotado: dom.fAgotado.checked,
+      promo: dom.fPromo.checked,
+      precioPromo: dom.fPromo.checked ? dom.fPrecioPromo.value : null
     };
 
     var guardado = edicionId

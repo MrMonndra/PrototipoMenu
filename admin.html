@@ -95,15 +95,7 @@
 
       <!-- ------------------------------ PLATILLOS ------------------------------ -->
       <section class="panel" id="panel-platillos" role="tabpanel" aria-labelledby="tab-platillos" tabindex="0">
-        <p class="resumen" id="resumen">
-          <span><strong id="r-platillos">0</strong> platillos</span>
-          <span class="resumen__sep" aria-hidden="true">/</span>
-          <span><strong id="r-categorias">0</strong> categorías</span>
-          <span class="resumen__sep" aria-hidden="true">/</span>
-          <span><strong id="r-agotados">0</strong> agotados</span>
-          <span class="resumen__sep" aria-hidden="true">/</span>
-          <span id="r-almacen">Guardado en este navegador</span>
-        </p>
+        <p class="resumen" id="resumen"></p>
 
         <div class="herramientas">
           <div class="herramientas__campos">
@@ -319,12 +311,36 @@
             <div class="check-grid">
               <label class="opcion">
                 <input type="checkbox" id="f-destacado">
-                <span>Recomendado de la casa</span>
+                <span>Destacado<small class="opcion__nota">Sale arriba, en Especialidades</small></span>
               </label>
               <label class="opcion">
                 <input type="checkbox" id="f-agotado">
-                <span>Agotado hoy</span>
+                <span>Agotado hoy<small class="opcion__nota">Se marca en la carta y no se puede pedir</small></span>
               </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="promo-bloque" style="border:0;padding:0;margin:0">
+            <legend class="field__label" style="padding:0 0 var(--sp-2)">Promoción del día</legend>
+
+            <label class="opcion">
+              <input type="checkbox" id="f-promo" aria-controls="promo-detalle" aria-expanded="false">
+              <span>Precio con descuento<small class="opcion__nota">Aparece en la sección Promociones</small></span>
+            </label>
+
+            <div class="promo-detalle" id="promo-detalle" hidden>
+              <div class="field">
+                <label class="field__label" for="f-precio-promo">
+                  Precio de promoción <span class="field__req" aria-hidden="true">*</span>
+                </label>
+                <div class="prefijo">
+                  <span class="prefijo__simbolo" id="f-moneda-promo" aria-hidden="true">MXN</span>
+                  <input class="input tabular" id="f-precio-promo" type="number" inputmode="decimal"
+                         min="0" step="1" aria-describedby="promo-calculo">
+                </div>
+                <p class="field__hint" id="promo-calculo">Debe ser menor que el precio regular.</p>
+                <p class="field__error" id="err-precio-promo">Escribe un precio de promoción menor que el regular.</p>
+              </div>
             </div>
           </fieldset>
         </div>

@@ -42,6 +42,13 @@
     return JSON.parse(JSON.stringify(value));
   }
 
+  /** Devuelve el número si es un precio utilizable, o null. Vacío no es cero. */
+  function precioValido(valor) {
+    if (valor === null || valor === undefined || valor === "") return null;
+    var n = Number(valor);
+    return isFinite(n) && n >= 0 ? n : null;
+  }
+
   function storageDisponible() {
     try {
       var probe = "__pruebalo_probe__";
@@ -74,6 +81,8 @@
         precio: precio,
         agotado: false,
         destacado: false,
+        promo: false,
+        precioPromo: null,
         etiquetas: [],
         imagen: ""
       };
@@ -113,7 +122,8 @@
           "Filete de robalo con adobo de chile guajillo, arroz blanco y ensalada de nopal.", 265,
           { etiquetas: ["picante", "sin-gluten"] }),
         plato("cat_fuertes", "Enmoladas de pollo",
-          "Tortillas rellenas de pollo bañadas en mole poblano, ajonjolí y cebolla morada.", 178),
+          "Tortillas rellenas de pollo bañadas en mole poblano, ajonjolí y cebolla morada.", 178,
+          { promo: true, precioPromo: 139 }),
         plato("cat_fuertes", "Coliflor rostizada",
           "Coliflor entera al horno con pipián verde, semillas tostadas y hierbas.", 165,
           { etiquetas: ["vegano", "sin-gluten"], agotado: true }),
@@ -128,14 +138,14 @@
           { etiquetas: ["vegano"] }),
         plato("cat_bebidas", "Michelada clara",
           "Cerveza clara, mezcla de la casa, salsas y escarchado de sal de gusano.", 89,
-          { etiquetas: ["picante"] }),
+          { etiquetas: ["picante"], promo: true, precioPromo: 69 }),
         plato("cat_bebidas", "Café de olla",
           "Café de altura con piloncillo y canela, servido en jarrito.", 45,
           { etiquetas: ["vegano"] }),
 
         plato("cat_postres", "Flan de cajeta",
           "Flan napolitano con cajeta quemada y nuez garapiñada.", 88,
-          { destacado: true }),
+          { destacado: true, promo: true, precioPromo: 72 }),
         plato("cat_postres", "Churros con chocolate",
           "Seis churros recién hechos, azúcar canela y chocolate caliente para remojar.", 92,
           { etiquetas: ["vegetariano"] }),
@@ -174,12 +184,21 @@
       if (!p || typeof p.nombre !== "string" || !p.nombre.trim()) return;
       var categoriaId = idsCat.indexOf(p.categoriaId) >= 0 ? p.categoriaId : idsCat[0];
       var precio = Number(p.precio);
+      precio = isFinite(precio) && precio >= 0 ? precio : 0;
+
+      // Una promoción solo existe si su precio es válido y menor que el regular.
+      // Sin esta guarda, un precioPromo vacío se colaría como "gratis".
+      var precioPromo = precioValido(p.precioPromo);
+      var promo = p.promo === true && precioPromo !== null && precioPromo < precio;
+
       out.platillos.push({
         id: typeof p.id === "string" && p.id ? p.id : uid("pla_"),
         categoriaId: categoriaId,
         nombre: p.nombre.trim(),
         descripcion: typeof p.descripcion === "string" ? p.descripcion.trim() : "",
-        precio: isFinite(precio) && precio >= 0 ? precio : 0,
+        precio: precio,
+        promo: promo,
+        precioPromo: promo ? precioPromo : null,
         agotado: p.agotado === true,
         destacado: p.destacado === true,
         etiquetas: Array.isArray(p.etiquetas)
@@ -325,18 +344,34 @@
 
     money: money,
 
+    /** Precio que realmente paga el comensal hoy. */
+    precioActual: function (platillo) {
+      return platillo.promo && platillo.precioPromo !== null ? platillo.precioPromo : platillo.precio;
+    },
+
+    /** Porcentaje de descuento redondeado, o 0 si no hay promoción. */
+    descuento: function (platillo) {
+      if (!platillo.promo || platillo.precioPromo === null || !platillo.precio) return 0;
+      return Math.round((1 - platillo.precioPromo / platillo.precio) * 100);
+    },
+
     /** "cuota" cuando la última escritura no cupo en el navegador. */
     ultimoError: function () { return ultimoError; },
 
     /* --- platillos --- */
     crearPlatillo: function (datos) {
       var respaldo = clone(state);
+      var precio = Number(datos.precio) || 0;
+      var promoPrecio = precioValido(datos.precioPromo);
+      var promo = datos.promo === true && promoPrecio !== null && promoPrecio < precio;
       var nuevo = {
         id: uid("pla_"),
         categoriaId: datos.categoriaId,
         nombre: String(datos.nombre || "").trim(),
         descripcion: String(datos.descripcion || "").trim(),
-        precio: Number(datos.precio) || 0,
+        precio: precio,
+        promo: promo,
+        precioPromo: promo ? promoPrecio : null,
         agotado: datos.agotado === true,
         destacado: datos.destacado === true,
         etiquetas: Array.isArray(datos.etiquetas) ? datos.etiquetas.slice() : [],
@@ -360,6 +395,16 @@
       if ("categoriaId" in datos) p.categoriaId = datos.categoriaId;
       if ("agotado" in datos) p.agotado = datos.agotado === true;
       if ("destacado" in datos) p.destacado = datos.destacado === true;
+      if ("promo" in datos || "precioPromo" in datos) {
+        var nuevoPromo = precioValido("precioPromo" in datos ? datos.precioPromo : p.precioPromo);
+        var activa = ("promo" in datos ? datos.promo === true : p.promo === true);
+        p.promo = activa && nuevoPromo !== null && nuevoPromo < p.precio;
+        p.precioPromo = p.promo ? nuevoPromo : null;
+      } else if (p.promo && p.precioPromo !== null && p.precioPromo >= p.precio) {
+        // Subir el precio regular por debajo de la promo la deja sin sentido.
+        p.promo = false;
+        p.precioPromo = null;
+      }
       if ("etiquetas" in datos) p.etiquetas = Array.isArray(datos.etiquetas) ? datos.etiquetas.slice() : [];
       if ("imagen" in datos) p.imagen = String(datos.imagen).trim();
       if (!commit("platillo:actualizar")) {

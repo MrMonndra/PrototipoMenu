@@ -235,6 +235,139 @@
   background: var(--line-soft);
 }
 
+.cat__nota {
+  margin: calc(var(--sp-4) * -1) 0 var(--sp-4);
+  padding: 0 var(--sp-5);
+  font-size: var(--fs-13);
+  color: var(--text-3);
+}
+
+/* ---- Secciones de arriba: especialidades y promociones ------------------- */
+
+.cat--especial {
+  padding-top: var(--sp-6);
+  padding-bottom: var(--sp-6);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--accent) 6%, transparent),
+    transparent 70%
+  );
+  border-bottom: 1px solid var(--line-soft);
+}
+.cat--especial + .cat--especial { border-top: 0; }
+.cat--especial .cat__titulo { font-size: var(--fs-28); }
+
+.catnav__chip--especial { border-color: color-mix(in oklch, var(--accent) 45%, transparent); }
+.catnav__chip--especial[aria-current="true"] { border-color: var(--accent); }
+
+/* Carrusel horizontal de especialidades */
+.carrusel {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-5) var(--sp-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--sp-5);
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.carrusel::-webkit-scrollbar { display: none; }
+
+.tarjeta {
+  flex: none;
+  width: 216px;
+  scroll-snap-align: start;
+}
+
+.tarjeta__abrir {
+  display: grid;
+  gap: var(--sp-2);
+  width: 100%;
+  text-align: left;
+  border-radius: var(--r-lg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.tarjeta__abrir:active { transform: scale(0.985); }
+.tarjeta__abrir:hover .tarjeta__nombre { color: var(--accent); }
+
+.tarjeta__medio {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--bg-3);
+  border: 1px solid var(--line-soft);
+}
+
+.tarjeta__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Sin foto: inicial tipográfica en lugar de un hueco gris */
+.tarjeta__inicial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 4.5rem;
+  line-height: 1;
+  font-weight: 600;
+  font-variation-settings: "SOFT" 40, "WONK" 1;
+  color: color-mix(in oklch, var(--accent) 38%, transparent);
+  background: radial-gradient(
+    120% 90% at 30% 15%,
+    color-mix(in oklch, var(--accent) 12%, transparent),
+    transparent 70%
+  );
+}
+
+.tarjeta__cinta {
+  position: absolute;
+  left: var(--sp-2);
+  top: var(--sp-2);
+  padding: 4px 9px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-11);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tarjeta__velo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--bg) 62%, transparent);
+}
+
+.tarjeta--agotada .tarjeta__img,
+.tarjeta--agotada .tarjeta__inicial { filter: saturate(0.3); }
+.tarjeta--agotada .tarjeta__nombre,
+.tarjeta--agotada .tarjeta__precio { color: var(--text-3); }
+
+.tarjeta__nombre {
+  display: block;
+  font-size: var(--fs-15);
+  font-weight: 600;
+  letter-spacing: -0.011em;
+  line-height: var(--lh-snug);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.tarjeta__precio {
+  display: block;
+  font-size: var(--fs-14);
+  font-weight: 650;
+  color: var(--text-2);
+}
+
 /* ---- Fila de platillo --------------------------------------------------- */
 
 .lista { display: grid; }
@@ -254,6 +387,12 @@
     transparent 65%
   );
 }
+
+.plato--promo {
+  background: color-mix(in oklch, var(--accent) 7%, transparent);
+}
+/* Dentro de la sección de promociones el realce sobra: ya lo dice el título */
+.cat--promos .plato--promo { background: none; }
 
 .plato--agotado .plato__nombre,
 .plato--agotado .plato__desc,
@@ -320,11 +459,32 @@
 }
 
 .plato__precio {
+  display: block;
   font-size: var(--fs-15);
   font-weight: 650;
   white-space: nowrap;
   padding-top: 2px;
 }
+
+/* ---- Precio con promoción ------------------------------------------------ */
+
+.precio--promo {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.precio__antes {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.precio__ahora { color: var(--accent); }
+
+.plato--agotado .precio__ahora { color: var(--text-3); }
 
 /* Miniatura: solo aparece si el platillo tiene foto cargada */
 .plato__foto {
@@ -351,10 +511,25 @@
 
 /* ---- Contenido de las hojas -------------------------------------------- */
 
+.detalle__cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
 .detalle__precio {
   font-size: var(--fs-22);
   font-weight: 650;
   letter-spacing: -0.02em;
+}
+.detalle__precio .precio__antes { font-size: var(--fs-15); }
+
+.detalle__ahorro {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-13);
+  color: var(--accent);
+  font-weight: 550;
 }
 
 .detalle__desc {
